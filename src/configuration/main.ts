@@ -1,5 +1,6 @@
 import { Criticality } from '@gemeentenijmegen/aws-constructs';
 import { Duration } from 'aws-cdk-lib';
+import { InstanceClass, InstanceSize, InstanceType } from 'aws-cdk-lib/aws-ec2';
 import { ScheduleExpression } from 'aws-cdk-lib/aws-scheduler';
 import { Configuration } from '../ConfigurationInterfaces';
 import { Statics } from '../Statics';
@@ -18,6 +19,7 @@ export const main: Configuration = {
   },
   databases: Statics.databasesProduction,
   databaseSnapshotRetentionDays: 35,
+  databaseInstanceType: InstanceType.of(InstanceClass.T4G, InstanceSize.MEDIUM),
   openklant: {
     image: 'maykinmedia/open-klant:2.15.0',
     logLevel: 'INFO',

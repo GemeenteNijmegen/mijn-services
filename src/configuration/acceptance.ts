@@ -1,5 +1,6 @@
 import { Criticality } from '@gemeentenijmegen/aws-constructs';
 import { Duration } from 'aws-cdk-lib';
+import { InstanceClass, InstanceSize, InstanceType } from 'aws-cdk-lib/aws-ec2';
 import { ScheduleExpression } from 'aws-cdk-lib/aws-scheduler';
 import { Configuration } from '../ConfigurationInterfaces';
 import { Statics } from '../Statics';
@@ -19,6 +20,7 @@ export const acceptance: Configuration = {
   useCustomRedisParameterGroup: true,
   databases: Statics.databasesAcceptance,
   databaseSnapshotRetentionDays: 10,
+  databaseInstanceType: InstanceType.of(InstanceClass.T4G, InstanceSize.MEDIUM),
   openklant: {
     image: 'maykinmedia/open-klant:2.15.0',
     logLevel: 'DEBUG',
