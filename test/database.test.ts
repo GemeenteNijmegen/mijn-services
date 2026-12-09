@@ -35,4 +35,14 @@ describe('Database', () => {
       DBInstanceClass: 'db.t4g.medium',
     });
   });
+
+  test('keeps the logical ids of the stateful resources', () => {
+    const template = synthDatabase(InstanceType.of(InstanceClass.T4G, InstanceSize.MEDIUM));
+    expect(Object.keys(template.findResources('AWS::RDS::DBInstance'))).toEqual([
+      expect.stringMatching(/^databasedbinstance[0-9A-F]{8}$/),
+    ]);
+    expect(Object.keys(template.findResources('AWS::KMS::Key'))).toEqual([
+      expect.stringMatching(/^databasedbkmskey[0-9A-F]{8}$/),
+    ]);
+  });
 });
