@@ -45,6 +45,13 @@
     "node_modules/",
     "*.generated.ts",
     "coverage",
+    "src/constructs/operating-hours/operatingHoursEnforcer-function.ts",
+    "src/custom-resources/create-databases/create-databases-function.ts",
+    "src/custom-resources/database/databaseCustomResource-function.ts",
+    "src/custom-resources/securitygroupByName/securitygroupByName-function.ts",
+    "src/services/ObjectNotificatieService/NotificationHandler/NotificationHandler-function.ts",
+    "src/services/OpenKlantRegistrationService/NotificationReceiver/receiver-function.ts",
+    "src/services/OpenKlantRegistrationService/RegistrationHandler/registration-handler-function.ts",
     "!.projenrc.ts",
     "!projenrc/**/*.ts"
   ],
