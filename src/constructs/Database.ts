@@ -12,6 +12,11 @@ export interface DatabaseProps {
   vpc: ec2.IVpc;
   databaseSecret: ISecret;
   databaseSnapshotRetentionDays: number;
+  /**
+   * Instance type of the database instance
+   * @default t3.micro
+   */
+  instanceType?: ec2.InstanceType;
 }
 
 export class Database extends Construct {
@@ -31,7 +36,7 @@ export class Database extends Construct {
         version: rds.PostgresEngineVersion.VER_17_5,
       }),
       allowMajorVersionUpgrade: true, // Note: required to be able to upgrade Postgres
-      instanceType: ec2.InstanceType.of(ec2.InstanceClass.T3, ec2.InstanceSize.MICRO), // Smallest instance possible to start with
+      instanceType: props.instanceType ?? ec2.InstanceType.of(ec2.InstanceClass.T3, ec2.InstanceSize.MICRO),
       credentials: {
         username: props.databaseSecret.secretValueFromJson('username').toString(),
         password: props.databaseSecret.secretValueFromJson('password'),
