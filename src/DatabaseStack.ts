@@ -33,6 +33,7 @@ export class DatabaseStack extends Stack {
       databaseSecret: this.credentials,
       vpc: this.vpc.vpc,
       databaseSnapshotRetentionDays: props.configuration.databaseSnapshotRetentionDays ?? 35,
+      instanceType: props.configuration.databaseInstanceType,
     });
 
     if (props.configuration.databases) {
