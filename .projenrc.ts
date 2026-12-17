@@ -61,7 +61,7 @@ const project = new GemeenteNijmegenCdkApp({
 // Postgres 17.5 engine is depricated and cannot be created anymore, triggers a warning (W3691).
 // TODO https://github.com/GemeenteNijmegen/mijn-services/issues/769
 const cfnLintCommand = 'cfn-lint cdk.out/**/*.template.json -i W3005 W2001 W3691';
-project.tasks.tryFind('lint')?.reset(cfnLintCommand);
+project.tasks.tryFind('cfn-lint')?.reset(cfnLintCommand);
 
 /**
  * Supress the 'dependency should be included in the project dependencies' error.
