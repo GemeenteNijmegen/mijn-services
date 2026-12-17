@@ -1,5 +1,6 @@
 import { Criticality } from '@gemeentenijmegen/aws-constructs';
 import { Environment } from 'aws-cdk-lib';
+import { InstanceType } from 'aws-cdk-lib/aws-ec2';
 import { ScheduleExpression } from 'aws-cdk-lib/aws-scheduler';
 import { OperatingHours } from './constructs/operating-hours/OperatingHourEnforcer';
 
@@ -72,6 +73,14 @@ export interface Configuration {
    * @default 35
    */
   databaseSnapshotRetentionDays?: number;
+
+  /**
+   * Instance type of the RDS database instance.
+   * Changing this on an existing instance restarts it,
+   * causing a short database outage.
+   * @default t3.micro
+   */
+  databaseInstanceType?: InstanceType;
 
   /**
    * Create a transfer server & user for allowing

@@ -1,5 +1,6 @@
 import { Criticality } from '@gemeentenijmegen/aws-constructs';
 import { Duration } from 'aws-cdk-lib';
+import { InstanceClass, InstanceSize, InstanceType } from 'aws-cdk-lib/aws-ec2';
 import { ScheduleExpression } from 'aws-cdk-lib/aws-scheduler';
 import { Configuration } from '../ConfigurationInterfaces';
 import { Statics } from '../Statics';
@@ -18,6 +19,7 @@ export const development: Configuration = {
   useCustomRedisParameterGroup: true,
   databases: Statics.databasesAcceptance,
   databaseSnapshotRetentionDays: 0,
+  databaseInstanceType: InstanceType.of(InstanceClass.T4G, InstanceSize.SMALL),
   containerOperationalHours: {
     startHour: 7,
     endHour: 20,
