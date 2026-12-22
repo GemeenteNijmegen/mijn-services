@@ -17,7 +17,7 @@ export class OperatingHoursEnforcerFunction extends lambda.Function {
     super(scope, id, {
       description: 'src/constructs/operating-hours/operatingHoursEnforcer.lambda.ts',
       ...props,
-      runtime: new lambda.Runtime('nodejs24.x', lambda.RuntimeFamily.NODEJS),
+      runtime: new lambda.Runtime('nodejs24.x', lambda.RuntimeFamily.NODEJS, { supportsInlineCode: true }),
       handler: 'index.handler',
       code: lambda.Code.fromAsset(path.join(__dirname, '../../../assets/constructs/operating-hours/operatingHoursEnforcer.lambda')),
     });

@@ -1,5 +1,6 @@
 import { Criticality } from '@gemeentenijmegen/aws-constructs';
 import { Duration } from 'aws-cdk-lib';
+import { InstanceClass, InstanceSize, InstanceType } from 'aws-cdk-lib/aws-ec2';
 import { ScheduleExpression } from 'aws-cdk-lib/aws-scheduler';
 import { Configuration } from '../ConfigurationInterfaces';
 import { Statics } from '../Statics';
@@ -18,6 +19,7 @@ export const main: Configuration = {
   },
   databases: Statics.databasesProduction,
   databaseSnapshotRetentionDays: 35,
+  databaseInstanceType: InstanceType.of(InstanceClass.T4G, InstanceSize.MEDIUM),
   openklant: {
     image: 'maykinmedia/open-klant:2.15.0',
     logLevel: 'INFO',
@@ -147,12 +149,12 @@ export const main: Configuration = {
     redisCacheDatabaseNumber: 20,
     redisCeleryDatabaseNumber: 21,
   }],
-  corsaZgwService: { // Schaduw draaien in productie, gekoppeld aan corsa-mock
-    logLevel: 'DEBUG',
-    debug: true,
-    image: 'ghcr.io/gemeentenijmegen/corsa-zgw:e93bc0ad96d7503ae3dddba60b574fb343e93c0a',
-    id: 'corsa-zgw',
-    loadbalancerPriority: 80,
-    subdomain: 'corsa-zgw',
-  },
+  // corsaZgwService: { // Schaduw draaien in productie, gekoppeld aan corsa-mock
+  //   logLevel: 'DEBUG',
+  //   debug: true,
+  //   image: 'ghcr.io/gemeentenijmegen/corsa-zgw:e93bc0ad96d7503ae3dddba60b574fb343e93c0a',
+  //   id: 'corsa-zgw',
+  //   loadbalancerPriority: 80,
+  //   subdomain: 'corsa-zgw',
+  // },
 };
