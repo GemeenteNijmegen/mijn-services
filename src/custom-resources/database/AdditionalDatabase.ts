@@ -58,6 +58,12 @@ export interface AdditionalDatabaseProps {
    */
   readonly removalPolicy?: RemovalPolicy;
 
+  /**
+   * PostgreSQL extensions to create in the new database, e.g. 'postgis'.
+   * Removing an extension from this list does not drop it from the database.
+   * @default - no extensions
+   */
+  readonly extensions?: string[];
 }
 
 export class AdditionalDatabase extends Construct {
@@ -121,6 +127,8 @@ export class AdditionalDatabase extends Construct {
         updateBump: props.updateBump ?? '3',
         UserSecretArn: props.dbUserCredentialsSecret.secretArn,
         RemovalPolicy: props.removalPolicy ?? RemovalPolicy.RETAIN,
+        // Only added when set, so that databases without extensions don't get an update event
+        ...(props.extensions?.length ? { Extensions: props.extensions } : {}),
       },
     });
   }
