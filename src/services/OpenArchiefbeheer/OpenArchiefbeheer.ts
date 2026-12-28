@@ -55,13 +55,13 @@ export interface OpenArchiefbeheerServiceProps {
  */
 export class OpenArchiefbeheerService extends Construct {
 
-  private static readonly NGINX_IMAGE = 'nginx:1.30.9-alpine';
   private static readonly NGINX_PORT = 80;
 
   private readonly logs: LogGroup;
   private readonly props: OpenArchiefbeheerServiceProps;
   private readonly secretKey: ISecret;
   private databaseUserCredentials: ISecret;
+  private database: AdditionalDatabase;
 
   readonly service: FargateService;
 
@@ -164,7 +164,7 @@ export class OpenArchiefbeheerService extends Construct {
     });
 
     const nginx = task.addContainer('nginx', {
-      image: ContainerImage.fromRegistry(OpenArchiefbeheerService.NGINX_IMAGE, {
+      image: ContainerImage.fromRegistry(config.nginxImage, {
         credentials: this.props.dockerhubCredentials,
       }),
       command: ['sh', '-c', 'printf "%s" "$NGINX_CONFIGURATION" > /etc/nginx/conf.d/default.conf && exec nginx -g "daemon off;"'],
@@ -201,6 +201,8 @@ export class OpenArchiefbeheerService extends Construct {
       enableExecuteCommand: true,
       healthCheckGracePeriod: Duration.seconds(420), // Migrations run before nginx starts
     });
+    // The web container only waits for the server, its migrations also need the database and PostGIS
+    service.node.addDependency(this.database);
     this.setupConnectivity(service.connections.securityGroups);
     return service;
   }
@@ -289,7 +291,7 @@ export class OpenArchiefbeheerService extends Construct {
       securityGroups: [dbSecurityGroup],
     });
 
-    new AdditionalDatabase(this, 'db', {
+    this.database = new AdditionalDatabase(this, 'db', {
       adminCredentialsSecret: dbAdmin,
       databaseName,
       dbUserCredentialsSecret: this.databaseUserCredentials,

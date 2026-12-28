@@ -232,6 +232,7 @@ export const development: Configuration = {
     subdomain: 'archiveren',
     databaseName: 'open-archiefbeheer',
     image: 'maykinmedia/open-archiefbeheer:2.2.0',
+    nginxImage: 'nginx:1.30.9-alpine',
     logLevel: 'DEBUG',
     debug: true,
     loadbalancerPriority: 120,

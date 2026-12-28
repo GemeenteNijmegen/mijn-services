@@ -14,9 +14,9 @@ import { CacheDatabase } from '../src/constructs/Redis';
 import { OpenArchiefbeheerService } from '../src/services/OpenArchiefbeheer/OpenArchiefbeheer';
 
 interface SynthResult {
-  /** Template of the stack containing the platform (loadbalancer, cache) */
+  // Template of the stack containing the platform (loadbalancer, cache)
   parent: Template;
-  /** Template of the stack containing the open archiefbeheer service */
+  // Template of the stack containing the open archiefbeheer service
   service: Template;
 }
 
@@ -85,6 +85,7 @@ const baseConfiguration: OpenArchiefbeheerConfiguration = {
   subdomain: 'test-archiveren',
   databaseName: 'test-open-archiefbeheer',
   image: 'maykinmedia/open-archiefbeheer:2.2.0',
+  nginxImage: 'nginx:1.30.9-alpine',
   logLevel: 'INFO',
   loadbalancerPriority: 120,
   redisCacheDatabaseNumber: 22,
@@ -111,7 +112,7 @@ function environment(definition: any): Record<string, any> {
   return Object.fromEntries(definition.Environment.map((e: any) => [e.Name, e.Value]));
 }
 
-/** Join a CloudFormation Fn::Join value into a string, rendering tokens as <token> */
+// Join a CloudFormation Fn::Join value into a string, rendering tokens as <token>
 function joined(value: any): string {
   if (typeof value === 'string') {
     return value;
@@ -122,13 +123,13 @@ function joined(value: any): string {
   return '<token>';
 }
 
-test('Runs web and a pinned nginx in one task', () => {
+test('Runs web and nginx in one task', () => {
   const template = synthService(baseConfiguration);
   template.resourceCountIs('AWS::ECS::Service', 1);
   expect(containers(template).map((c: any) => c.Name).sort()).toEqual(['nginx', 'web']);
   containers(template).forEach((c: any) => expect(c.Essential).toBe(true));
   expect(container(template, 'web').Image).toBe('maykinmedia/open-archiefbeheer:2.2.0');
-  expect(container(template, 'nginx').Image).toMatch(/^nginx:\d+\.\d+\.\d+-alpine$/);
+  expect(container(template, 'nginx').Image).toBe('nginx:1.30.9-alpine');
 });
 
 test('Nginx starts once web is healthy, so after the migrations', () => {
@@ -138,6 +139,14 @@ test('Nginx starts once web is healthy, so after the migrations', () => {
   expect(container(template, 'web').HealthCheck.Command.join(' ')).toContain('/_healthz/livez/');
   expect(container(template, 'nginx').DependsOn).toEqual([{ ContainerName: 'web', Condition: 'HEALTHY' }]);
   expect(container(template, 'nginx').HealthCheck).toBeDefined();
+});
+
+test('Nginx starts with the configuration that proxies the backend routes', () => {
+  const nginx = container(synthService(baseConfiguration), 'nginx');
+  expect(nginx.Command.join(' ')).toContain('"$NGINX_CONFIGURATION" > /etc/nginx/conf.d/default.conf');
+  const [, routes] = environment(nginx).NGINX_CONFIGURATION.match(/location ~ (\S+)/);
+  ['/admin/', '/api/v1/', '/oidc/callback/', '/reset/done/', '/static/x.js'].forEach(path => expect(path).toMatch(new RegExp(routes)));
+  ['/', '/login', '/destruction-lists/create', '/administration'].forEach(path => expect(path).not.toMatch(new RegExp(routes)));
 });
 
 test('The load balancer rule for the subdomain targets nginx', () => {
@@ -181,6 +190,13 @@ test('Creates its own database with PostGIS', () => {
   template.hasResourceProperties('AWS::SecretsManager::Secret', {
     Name: '/mijn-services/internal/database/test-open-archiefbeheer/credentials',
   });
+});
+
+test('Service starts after its database is created, so the migrations can run', () => {
+  const template = synthService(baseConfiguration);
+  const [databaseId] = Object.keys(template.findResources('Custom::SingleDatabase'));
+  const [service] = Object.values<any>(template.findResources('AWS::ECS::Service'));
+  expect(service.DependsOn).toContain(databaseId);
 });
 
 test('Credentials are passed as secrets, not as plain environment variables', () => {

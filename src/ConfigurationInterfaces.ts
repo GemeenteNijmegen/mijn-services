@@ -681,6 +681,11 @@ export interface OpenArchiefbeheerConfiguration extends MainTaskSizeConfiguratio
    */
   image: string;
   /**
+   * Docker image of nginx, which runs in front of the application.
+   * Use a standard nginx image, pinned to a version.
+   */
+  nginxImage: string;
+  /**
    * Log level for the containers
    */
   logLevel: 'DEBUG' | 'INFO' | 'ERROR';
@@ -691,6 +696,7 @@ export interface OpenArchiefbeheerConfiguration extends MainTaskSizeConfiguratio
   /**
    * Link to a case in the user interface. Fields of the case can be used
    * as placeholders, e.g. https://example.com/zaken/{identificatie}
+   * Must not contain spaces: the container doesn't start with them.
    * @default - '{url}', the URL of the case in the Open Zaak API
    */
   zaakUrlTemplate?: string;
