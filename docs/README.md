@@ -33,3 +33,9 @@ Open Notificaties per Open Zaak, elk op een eigen subdomein en als één ECS ser
 celery beat in één task, Redis als broker). Een instance neem je op in de configuratie onder
 `openNotificatiesServices`. De koppeling met Open Zaak wordt na de deployment met de hand ingericht, zie
 [Open Notificaties v2 setup](./Operations/OpenNotificaties-v2.md).
+
+## Open Archiefbeheer
+Open Archiefbeheer (OAB) maakt vernietigingslijsten en vernietigt zaken in een gekoppelde Open Zaak.
+Elke OAB hoort bij precies één Open Zaak. Een instance neem je op in de configuratie onder
+`openArchiefbeheerServices`. De koppelingen en het inloggen worden na de deployment met de hand ingericht, zie
+[Open Archiefbeheer setup](./Operations/OpenArchiefbeheer-setup.md).
