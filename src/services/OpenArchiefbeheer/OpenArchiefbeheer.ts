@@ -6,9 +6,11 @@ import { ISecurityGroup, Port, SecurityGroup } from 'aws-cdk-lib/aws-ec2';
 import {
   AwsLogDriver,
   Compatibility,
+  ContainerDefinition,
   ContainerDependencyCondition,
   ContainerImage,
   FargateService,
+  HealthCheck,
   Protocol,
   Secret,
   TaskDefinition,
@@ -49,9 +51,12 @@ export interface OpenArchiefbeheerServiceProps {
 /**
  * Open Archiefbeheer on its own subdomain.
  *
- * Runs as a single ECS service. Each task holds the web application (runs the
- * database migrations on start) and nginx in front of it. The application image
- * doesn't serve the page routes of the frontend, nginx does.
+ * Runs as a single ECS service. Each task holds:
+ * - the web application, which runs the database migrations on start;
+ * - nginx in front of it, because the application image doesn't serve the page
+ *   routes of the frontend;
+ * - the celery worker, which syncs cases and processes destruction lists;
+ * - celery beat, which schedules those jobs. Redis is used as celery broker.
  */
 export class OpenArchiefbeheerService extends Construct {
 
@@ -110,6 +115,7 @@ export class OpenArchiefbeheerService extends Construct {
 
       CELERY_BROKER_URL: celeryUrl,
       CELERY_RESULT_BACKEND: celeryUrl,
+      CELERY_LOGLEVEL: config.logLevel,
 
       // Settings of the frontend, the container doesn't start without them
       OAB_API_URL: `https://${this.domain}`,
@@ -145,10 +151,7 @@ export class OpenArchiefbeheerService extends Construct {
     });
 
     // The image's default command runs the migrations, then starts uwsgi on port 8000
-    const web = task.addContainer('web', {
-      image: ContainerImage.fromRegistry(config.image, {
-        credentials: this.props.dockerhubCredentials,
-      }),
+    const web = this.addApplicationContainer(task, 'web', {
       healthCheck: {
         command: ['CMD', 'maykin-common', 'health-check', '--endpoint=/_healthz/livez/'],
         interval: Duration.seconds(30),
@@ -156,11 +159,36 @@ export class OpenArchiefbeheerService extends Construct {
         startPeriod: Duration.seconds(300),
         retries: 3,
       },
-      essential: true,
-      readonlyRootFilesystem: false, // The start script writes settings into the frontend files
-      secrets: this.getSecretConfiguration(),
-      environment: this.getEnvironmentConfiguration(),
-      logging: this.logDriver('web'),
+    });
+
+    const worker = this.addApplicationContainer(task, 'celery', {
+      command: ['/celery_worker.sh'],
+      healthCheck: {
+        // The defaults of the check don't match the application: it keeps the file in /app/tmp,
+        // and names the worker after the hostname up to the first dot.
+        command: ['CMD-SHELL', [
+          'maykin-common worker-health-check',
+          '--liveness-file=/app/tmp/celery_worker_event_loop_live',
+          '--broker="$CELERY_BROKER_URL"',
+          '--worker-name="celery@$(hostname | cut -d. -f1)"',
+        ].join(' ')],
+        interval: Duration.seconds(30),
+        timeout: Duration.seconds(15),
+        startPeriod: Duration.seconds(120),
+        retries: 3,
+      },
+    });
+
+    const beat = this.addApplicationContainer(task, 'celery-beat', {
+      command: ['/celery_beat.sh'],
+      healthCheck: {
+        // The application schedules an empty job on start and every 30 minutes to update this file
+        command: ['CMD', 'maykin-common', 'beat-health-check', '--file=/app/tmp/celery_beat_live'],
+        interval: Duration.seconds(30),
+        timeout: Duration.seconds(10),
+        startPeriod: Duration.seconds(120),
+        retries: 3,
+      },
     });
 
     const nginx = task.addContainer('nginx', {
@@ -187,16 +215,17 @@ export class OpenArchiefbeheerService extends Construct {
     });
 
     // Migrations run when the web container starts
-    nginx.addContainerDependencies({
+    [nginx, worker, beat].forEach(container => container.addContainerDependencies({
       container: web,
       condition: ContainerDependencyCondition.HEALTHY,
-    });
+    }));
 
     ECSServiceUtils.allowExecutingCommands(task);
 
     const service = new FargateService(this, 'service', {
       cluster: this.props.service.cluster,
       taskDefinition: task,
+      // Each task has its own celery beat: with more than one task, every scheduled job is queued more than once
       desiredCount: config.taskSize?.desiredTaskCount ?? 1,
       enableExecuteCommand: true,
       healthCheckGracePeriod: Duration.seconds(420), // Migrations run before nginx starts
@@ -205,6 +234,25 @@ export class OpenArchiefbeheerService extends Construct {
     service.node.addDependency(this.database);
     this.setupConnectivity(service.connections.securityGroups);
     return service;
+  }
+
+  private addApplicationContainer(
+    task: TaskDefinition,
+    name: string,
+    options: { command?: string[]; healthCheck: HealthCheck },
+  ): ContainerDefinition {
+    return task.addContainer(name, {
+      image: ContainerImage.fromRegistry(this.props.serviceConfiguration.image, {
+        credentials: this.props.dockerhubCredentials,
+      }),
+      command: options.command,
+      healthCheck: options.healthCheck,
+      essential: true,
+      readonlyRootFilesystem: false, // Web writes settings into the frontend files, celery its schedule and health check files
+      secrets: this.getSecretConfiguration(),
+      environment: this.getEnvironmentConfiguration(),
+      logging: this.logDriver(name),
+    });
   }
 
   private setupExposure() {

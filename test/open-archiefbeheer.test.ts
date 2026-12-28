@@ -123,22 +123,73 @@ function joined(value: any): string {
   return '<token>';
 }
 
-test('Runs web and nginx in one task', () => {
+const CELERY_CONTAINERS = ['celery', 'celery-beat'];
+
+test('Runs web, nginx, celery and celery beat in one task', () => {
   const template = synthService(baseConfiguration);
   template.resourceCountIs('AWS::ECS::Service', 1);
-  expect(containers(template).map((c: any) => c.Name).sort()).toEqual(['nginx', 'web']);
+  expect(containers(template).map((c: any) => c.Name).sort()).toEqual(['celery', 'celery-beat', 'nginx', 'web']);
   containers(template).forEach((c: any) => expect(c.Essential).toBe(true));
   expect(container(template, 'web').Image).toBe('maykinmedia/open-archiefbeheer:2.2.0');
   expect(container(template, 'nginx').Image).toBe('nginx:1.30.9-alpine');
 });
 
-test('Nginx starts once web is healthy, so after the migrations', () => {
+test('Celery and celery beat run the start scripts of the application image', () => {
+  const template = synthService(baseConfiguration);
+  CELERY_CONTAINERS.forEach(name => expect(container(template, name).Image).toBe('maykinmedia/open-archiefbeheer:2.2.0'));
+  expect(container(template, 'celery').Command).toEqual(['/celery_worker.sh']);
+  expect(container(template, 'celery-beat').Command).toEqual(['/celery_beat.sh']);
+});
+
+test('The other containers start once web is healthy, so after the migrations', () => {
   const template = synthService(baseConfiguration);
   // The default command of the image runs the migrations
   expect(container(template, 'web').Command).toBeUndefined();
   expect(container(template, 'web').HealthCheck.Command.join(' ')).toContain('/_healthz/livez/');
-  expect(container(template, 'nginx').DependsOn).toEqual([{ ContainerName: 'web', Condition: 'HEALTHY' }]);
+  ['nginx', ...CELERY_CONTAINERS].forEach(name => {
+    expect(container(template, name).DependsOn).toEqual([{ ContainerName: 'web', Condition: 'HEALTHY' }]);
+  });
   expect(container(template, 'nginx').HealthCheck).toBeDefined();
+});
+
+test('Celery is checked by pinging the worker and by the age of the file its event loop updates', () => {
+  const { Command: [type, command] } = container(synthService(baseConfiguration), 'celery').HealthCheck;
+  expect(type).toBe('CMD-SHELL');
+  expect(command).toContain('maykin-common worker-health-check');
+  expect(command).toContain('--liveness-file=/app/tmp/celery_worker_event_loop_live');
+  expect(command).toContain('--broker="$CELERY_BROKER_URL"');
+  // The worker uses the hostname up to the first dot as its name
+  expect(command).toContain('--worker-name="celery@$(hostname | cut -d. -f1)"');
+});
+
+test('Celery beat is checked by the age of the file it updates when it schedules a job', () => {
+  const { Command: command } = container(synthService(baseConfiguration), 'celery-beat').HealthCheck;
+  expect(command).toEqual(['CMD', 'maykin-common', 'beat-health-check', '--file=/app/tmp/celery_beat_live']);
+});
+
+test('All containers log to the encrypted log group of the instance', () => {
+  const template = synthService(baseConfiguration);
+  const [logGroupId] = Object.keys(template.findResources('AWS::Logs::LogGroup', {
+    Properties: { KmsKeyId: Match.anyValue() },
+  }));
+  expect(logGroupId).toMatch(/^testopenarchiefbeheerlogs/);
+  containers(template).forEach((c: any) => {
+    expect(c.LogConfiguration.Options['awslogs-group']).toEqual({ Ref: logGroupId });
+    expect(c.LogConfiguration.Options['awslogs-stream-prefix']).toBe(c.Name);
+  });
+});
+
+test('Commands can be run in the containers, to start the case sync by hand', () => {
+  const template = synthService(baseConfiguration);
+  template.hasResourceProperties('AWS::ECS::Service', { EnableExecuteCommand: true });
+  template.hasResourceProperties('AWS::IAM::Policy', {
+    PolicyDocument: Match.objectLike({
+      Statement: Match.arrayWith([Match.objectLike({
+        Effect: 'Allow',
+        Action: Match.arrayWith(['ssmmessages:CreateControlChannel', 'ssmmessages:OpenDataChannel']),
+      })]),
+    }),
+  });
 });
 
 test('Nginx starts with the configuration that proxies the backend routes', () => {
@@ -202,7 +253,9 @@ test('Service starts after its database is created, so the migrations can run', 
 test('Credentials are passed as secrets, not as plain environment variables', () => {
   const template = synthService(baseConfiguration);
   const credentialNames = ['SECRET_KEY', 'DB_USER', 'DB_PASSWORD'];
-  expect(container(template, 'web').Secrets.map((s: any) => s.Name).sort()).toEqual([...credentialNames].sort());
+  ['web', ...CELERY_CONTAINERS].forEach(name => {
+    expect(container(template, name).Secrets.map((s: any) => s.Name).sort()).toEqual([...credentialNames].sort());
+  });
   expect(container(template, 'nginx').Secrets).toBeUndefined();
   containers(template).forEach((c: any) => {
     credentialNames.forEach(name => expect(environment(c)[name]).toBeUndefined());
@@ -226,12 +279,17 @@ test.each([
   expect(env.OAB_ZAAK_URL_TEMPLATE).toBe(expected);
 });
 
-test('Uses its own redis databases for cache and celery', () => {
-  const env = environment(container(synthService(baseConfiguration), 'web'));
+test.each(['web', ...CELERY_CONTAINERS])('Container %s uses its own redis databases for cache and celery', (name) => {
+  const env = environment(container(synthService(baseConfiguration), name));
   expect(joined(env.CACHE_DEFAULT)).toMatch(/\/22$/);
   expect(joined(env.CACHE_AXES)).toMatch(/\/22$/);
   expect(joined(env.CELERY_BROKER_URL)).toMatch(/^redis:\/\/.*\/23$/);
   expect(joined(env.CELERY_RESULT_BACKEND)).toMatch(/^redis:\/\/.*\/23$/);
+});
+
+test('Celery uses the configured log level', () => {
+  const template = synthService({ ...baseConfiguration, logLevel: 'ERROR' });
+  CELERY_CONTAINERS.forEach(name => expect(environment(container(template, name)).CELERY_LOGLEVEL).toBe('ERROR'));
 });
 
 test('Service can reach the shared redis cluster and the database', () => {
