@@ -1,6 +1,6 @@
 import { AWS } from '@gemeentenijmegen/utils';
 import { CdkCustomResourceEvent } from 'aws-lambda';
-import { handler } from '../src/custom-resources/database/databaseCustomResource.lambda';
+import { handler } from '../databaseCustomResource.lambda';
 
 interface ExecutedQuery {
   user: string;
