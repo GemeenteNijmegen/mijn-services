@@ -156,6 +156,13 @@ export interface Configuration {
    */
   openNotificatiesServices?: OpenNotificatiesConfigurationV2[];
 
+  /**
+   * List of Open Archiefbeheer instances to deploy, one per Open Zaak that needs archiving.
+   * Each instance gets its own database and subdomain. The connection with the
+   * Open Zaak is configured in the admin.
+   */
+  openArchiefbeheerServices?: OpenArchiefbeheerConfiguration[];
+
   openProductServices?: OpenProductServicesConfiguration;
 
   corsaZgwService?: CorsaZgwServiceConfiguration;
@@ -638,6 +645,55 @@ export interface OpenNotificatiesConfigurationV2 extends MainTaskSizeConfigurati
    * @default false
    */
   persistNotifications?: boolean;
+  /**
+   * Loadbalancer rule priority, must be unique across all rules
+   */
+  loadbalancerPriority: number;
+  /**
+   * Redis database number for the cache.
+   * Must be unique across all services.
+   */
+  redisCacheDatabaseNumber: number;
+  /**
+   * Redis database number for the celery broker and results.
+   * Must be unique across all services.
+   */
+  redisCeleryDatabaseNumber: number;
+}
+
+export interface OpenArchiefbeheerConfiguration extends MainTaskSizeConfiguration {
+  /**
+   * CDK ID, also used in descriptions.
+   * Do not change after the first deployment: it recreates the secret key and database credentials.
+   */
+  id: string;
+  /**
+   * Subdomain to publish this service on
+   */
+  subdomain: string;
+  /**
+   * Database name (auto created)
+   */
+  databaseName: string;
+  /**
+   * Docker image to use.
+   * Usually includes the version number.
+   */
+  image: string;
+  /**
+   * Log level for the containers
+   */
+  logLevel: 'DEBUG' | 'INFO' | 'ERROR';
+  /**
+   * Enable debug mode and logging
+   */
+  debug?: boolean;
+  /**
+   * Link to a case in the user interface. Fields of the case can be used
+   * as placeholders, e.g. https://example.com/zaken/{identificatie}
+   * @default - '{url}', the URL of the case in the Open Zaak API
+   */
+  zaakUrlTemplate?: string;
   /**
    * Loadbalancer rule priority, must be unique across all rules
    */

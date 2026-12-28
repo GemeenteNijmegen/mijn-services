@@ -227,4 +227,20 @@ export const development: Configuration = {
     redisCacheDatabaseNumber: 20,
     redisCeleryDatabaseNumber: 21,
   }],
+  openArchiefbeheerServices: [{
+    id: 'open-archiefbeheer',
+    subdomain: 'archiveren',
+    databaseName: 'open-archiefbeheer',
+    image: 'maykinmedia/open-archiefbeheer:2.2.0',
+    logLevel: 'DEBUG',
+    debug: true,
+    loadbalancerPriority: 120,
+    redisCacheDatabaseNumber: 22,
+    redisCeleryDatabaseNumber: 23,
+    taskSize: {
+      cpu: '1024',
+      memory: '2048',
+      desiredTaskCount: 1,
+    },
+  }],
 };
