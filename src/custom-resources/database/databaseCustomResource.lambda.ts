@@ -45,6 +45,10 @@ export async function handler(event: CdkCustomResourceEvent): Promise<CdkCustomR
     }
   }
 
+  // Validated up front, so that an invalid name is rejected before anything is changed
+  const extensions: string[] = event.ResourceProperties.Extensions ?? [];
+  extensions.forEach(sanitizeIdentifier);
+
   const adminClient = await buildAdminClient();
 
   try {
@@ -70,10 +74,19 @@ export async function handler(event: CdkCustomResourceEvent): Promise<CdkCustomR
     const adminCredentials = await fetchCredentials(process.env.ADMIN_CREDENTIALS_ARN!);
     await setupDatabasePermissions(adminCredentials, dbName, dbUsername);
 
+    if (extensions.length > 0) {
+      await createExtensions(dbName, extensions);
+    }
+
     return response('SUCCESS', event, dbName, `Database '${dbName}' is ready.`);
 
   } catch (err) {
     console.error('Error during database provisioning:', err);
+    if (extensions.length > 0) {
+      // The CDK provider framework ignores the returned status: only a thrown error fails the deployment.
+      // A service that asks for extensions can't run without them.
+      throw err;
+    }
     return response('FAILED', event, dbName, `Error: ${(err as Error).message}`);
 
   } finally {
@@ -83,15 +96,15 @@ export async function handler(event: CdkCustomResourceEvent): Promise<CdkCustomR
 
 // --- Connection setup ---
 
-async function buildAdminClient(): Promise<postgres.Client> {
+// Connects to the default admin database unless another database is given
+async function buildAdminClient(database: string = process.env.DB_ADMIN_DATABASE ?? 'postgres'): Promise<postgres.Client> {
   const credentials = await fetchCredentials(process.env.ADMIN_CREDENTIALS_ARN!);
   return new postgres.Client({
     user: credentials.username,
     password: credentials.password,
     host: process.env.DB_HOST!,
     port: parseInt(process.env.DB_PORT!),
-    // Connect to the default admin database, not the one we're creating
-    database: process.env.DB_ADMIN_DATABASE ?? 'postgres',
+    database,
     ssl: { rejectUnauthorized: false }, // in internal VPC, control both services.
   });
 }
@@ -190,6 +203,20 @@ async function setupDatabasePermissions(
     // Ensure future objects are accessible
     await dbClient.query(`ALTER DATABASE "${safeDbName}" OWNER TO "${safeUsername}";`);
     console.info(`Permissions set up for '${dbUsername}' on database '${dbName}'.`);
+  } finally {
+    await dbClient.end();
+  }
+}
+
+async function createExtensions(dbName: string, extensions: string[]): Promise<void> {
+  // Extensions are created per database and, on RDS, only the admin user is allowed to create them.
+  const dbClient = await buildAdminClient(sanitizeIdentifier(dbName));
+  try {
+    await dbClient.connect();
+    for (const extension of extensions) {
+      await dbClient.query(`CREATE EXTENSION IF NOT EXISTS "${sanitizeIdentifier(extension)}";`);
+      console.info(`Extension '${extension}' is ready in database '${dbName}'.`);
+    }
   } finally {
     await dbClient.end();
   }
