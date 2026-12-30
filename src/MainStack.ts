@@ -19,6 +19,7 @@ import { GZACFrontendService } from './services/GZACFrontend';
 import { IKOService } from './services/IKO';
 import { KeyCloakServiceV2 } from './services/KeyCloakV2';
 import { ObjectsService } from './services/Objects';
+import { OpenArchiefbeheerService } from './services/OpenArchiefbeheer/OpenArchiefbeheer';
 import { OpenKlantService } from './services/OpenKlant';
 import { OpenKlantRegistrationService } from './services/OpenKlantRegistrationService/OpenKlantRegistrationService';
 import { OpenNotificatiesService } from './services/OpenNotificaties';
@@ -110,6 +111,7 @@ export class MainStack extends Stack {
     this.gzacFrontendService(containerPlatform);
     this.ikoServices(containerPlatform);
     this.openNotificatiesV2Services(containerPlatform);
+    this.openArchiefbeheerServices(containerPlatform);
   }
 
   private openKlantService(platform: ContainerPlatform) {
@@ -390,6 +392,33 @@ export class MainStack extends Stack {
           vpcLinkSecurityGroup: platform.vpcLinkSecurityGroup,
         },
         serviceConfiguration: openNotificatiesService,
+        certificate: this.certificate(),
+      });
+    }
+  }
+
+  private openArchiefbeheerServices(platform: ContainerPlatform) {
+    if (!this.configuration.openArchiefbeheerServices) {
+      console.warn('No open-archiefbeheer configurations provided. Skipping creation of open archiefbeheer services!');
+      return;
+    }
+    for (const openArchiefbeheerService of this.configuration.openArchiefbeheerServices) {
+      // Nested stack keeps the main stack below the CloudFormation limit of 500 resources
+      const stack = new NestedStack(this, `${openArchiefbeheerService.id}-stack`);
+      new OpenArchiefbeheerService(stack, openArchiefbeheerService.id, {
+        hostedzone: this.hostedzone,
+        key: this.key,
+        cache: this.cache,
+        dockerhubCredentials: this.dockerhubCredentials,
+        service: {
+          cluster: platform.cluster,
+          link: platform.vpcLink,
+          namespace: platform.namespace,
+          loadbalancer: platform.loadBalancer,
+          port: 80,
+          vpcLinkSecurityGroup: platform.vpcLinkSecurityGroup,
+        },
+        serviceConfiguration: openArchiefbeheerService,
         certificate: this.certificate(),
       });
     }
