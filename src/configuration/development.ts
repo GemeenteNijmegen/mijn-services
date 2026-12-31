@@ -18,7 +18,7 @@ export const development: Configuration = {
   createTransferServer: false,
   useCustomRedisParameterGroup: true,
   databases: Statics.databasesAcceptance,
-  databaseSnapshotRetentionDays: 0,
+  databaseSnapshotRetentionDays: 5,
   databaseInstanceType: InstanceType.of(InstanceClass.T4G, InstanceSize.SMALL),
   containerOperationalHours: {
     startHour: 7,
