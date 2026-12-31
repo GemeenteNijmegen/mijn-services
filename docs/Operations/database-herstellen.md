@@ -44,7 +44,9 @@ bash bin/database-restore/create-instance-from-backup.sh list
 
 ## Scenario 1: een database herstellen in de bestaande instance
 
-Dit scenario is volledig doorlopen op development.
+Dit scenario is volledig doorlopen op development, met een AWS Backup snapshot. **Herstellen met point in time is nog niet getest**; alleen het maken van de tijdelijke instance (stap 1) is dan anders.
+
+Het duurde ongeveer 30 minuten, inclusief het inrichten van CloudShell, het aanmaken van de bucket en het opzoeken van de waarden. De database was bijna leeg: met meer data duren de tijdelijke instance, de dump en het terugzetten langer.
 
 In het kort: herstel de backup naar een tijdelijke instance, maak daar een dump van de database, en zet die terug in de bestaande instance. De naam, gebruiker en hostname blijven gelijk, dus de configuratie van de service verandert niet. De beschadigde database blijft onder een andere naam staan tot alles werkt.
 
@@ -79,7 +81,7 @@ set -o pipefail
 ```
 
 - **`DB` en `OWNER`** zoek je op met `psql -h $LIVE -U mijn_services -d postgres -c '\l'`. Sommige componenten gebruiken `<naam>-database` met een eigen gebruiker, andere nog de oude naam met `mijn_services` als eigenaar. Controleer in de configuratie van de service welke database in gebruik is.
-- **`DUMP_BUCKET`** verschilt per omgeving. Op acceptance is het `gn-mijn-services-accp-cloudshell-storage`. Dumps bevatten persoonsgegevens: gebruik alleen een versleutelde bucket zonder publieke toegang.
+- **`DUMP_BUCKET`** verschilt per omgeving. Op acceptance is het `gn-mijn-services-accp-cloudshell-storage`. Is er nog geen bucket, maak die dan eerst aan. Dumps bevatten persoonsgegevens: gebruik alleen een versleutelde bucket zonder publieke toegang.
 - **`pipefail`** zorgt dat een mislukte `pg_dump` ook echt als fout telt. Zonder deze instelling kan een halve dump geslaagd lijken.
 
 Controleer of je bij de bucket kunt, voordat je iets stopt:
