@@ -10,3 +10,14 @@ describe('Database instance type per environment', () => {
     expect(configuration.databaseInstanceType?.toString()).toBe(instanceType);
   });
 });
+
+describe('Open Archiefbeheer per environment', () => {
+  test('development runs one instance on archiveren', () => {
+    const services = getEnvironmentConfiguration('development').openArchiefbeheerServices;
+    expect(services?.map(service => service.subdomain)).toEqual(['archiveren']);
+  });
+
+  test.each(['acceptance', 'main'])('%s has no instances', (branch) => {
+    expect(getEnvironmentConfiguration(branch).openArchiefbeheerServices).toBeUndefined();
+  });
+});
