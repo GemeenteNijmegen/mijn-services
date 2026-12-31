@@ -44,7 +44,7 @@ bash bin/database-restore/create-instance-from-backup.sh list
 
 ## Scenario 1: een database herstellen in de bestaande instance
 
-Dit scenario is volledig doorlopen op development, met een AWS Backup snapshot. **Herstellen met point in time is nog niet getest**; alleen het maken van de tijdelijke instance (stap 1) is dan anders.
+Dit scenario is volledig doorlopen op development met een AWS Backup snapshot. Herstellen met point in time is daar ook getest.
 
 Het duurde ongeveer 30 minuten, inclusief het inrichten van CloudShell, het aanmaken van de bucket en het opzoeken van de waarden. De database was bijna leeg: met meer data duren de tijdelijke instance, de dump en het terugzetten langer.
 
