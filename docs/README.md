@@ -39,3 +39,7 @@ Open Archiefbeheer (OAB) maakt vernietigingslijsten en vernietigt zaken in een g
 Elke OAB hoort bij precies één Open Zaak. Een instance neem je op in de configuratie onder
 `openArchiefbeheerServices`. De koppelingen en het inloggen worden na de deployment met de hand ingericht, zie
 [Open Archiefbeheer setup](./Operations/OpenArchiefbeheer-setup.md).
+
+## Database herstellen
+Wat je doet als er data kwijt is of de database defect is, en welke backups er zijn, staat in
+[Database herstellen](./Operations/database-herstellen.md).
