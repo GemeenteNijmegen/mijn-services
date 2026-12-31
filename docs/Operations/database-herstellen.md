@@ -44,7 +44,7 @@ bash bin/database-restore/create-instance-from-backup.sh list
 
 ## Scenario 1: een database herstellen in de bestaande instance
 
-> **Let op: deze stappen zijn nog niet getest.** Oefen ze eerst op development.
+Dit scenario is volledig doorlopen op development.
 
 In het kort: herstel de backup naar een tijdelijke instance, maak daar een dump van de database, en zet die terug in de bestaande instance. De naam, gebruiker en hostname blijven gelijk, dus de configuratie van de service verandert niet. De beschadigde database blijft onder een andere naam staan tot alles werkt.
 
