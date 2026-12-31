@@ -155,6 +155,8 @@ aws s3 cp "$DUMP" - | pg_restore -h $LIVE -U mijn_services -d "$DB" --no-owner -
 psql -h $LIVE -U mijn_services -d "$DB" -c 'ANALYZE;'
 ```
 
+`ANALYZE` werkt de statistieken bij waarmee Postgres queries plant. Die zitten niet in de dump, en zonder kan de service eerst traag zijn. Als het goed gaat zie je alleen `ANALYZE`. Waarschuwingen dat systeemtabellen (`pg_...`) worden overgeslagen, kun je negeren. Dit commando controleert de data niet, dat doe je in stap 8.
+
 Bij PostGIS zijn fouten over de eigenaar van extensie `postgis` en over `spatial_ref_sys` verwacht, zie [OpenZaak-upgrade.md](./OpenZaak-upgrade.md). Zoek elke andere fout uit.
 
 **Stopt de sessie halverwege?** Dan is de nieuwe database niet compleet. Verwijder alleen die, nooit `-damaged`, en ga verder vanaf stap 6:
