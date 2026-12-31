@@ -1,6 +1,7 @@
 {
   "name": "mijn-services",
   "bin": {
+    "database-restore": "bin/database-restore",
     "django-migrate": "bin/django-migrate"
   },
   "scripts": {
